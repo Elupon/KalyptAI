@@ -21,8 +21,6 @@ jobs:
       - name: Checkout Kalypt
         uses: actions/checkout@v4
 
-      # Optional: place ELUPON-Kalypt-0.1.zip in the repository root.
-      # The workflow extracts it automatically before building.
       - name: Automatically extract project ZIP
         shell: bash
         run: |
@@ -31,12 +29,11 @@ jobs:
             echo "Found $ZIP_FILE; extracting project..."
             unzip -o "$ZIP_FILE" -d .
             rm -f "$ZIP_FILE"
-            echo "Project ZIP extracted successfully."
           else
-            echo "No project ZIP found; using checked-out repository files."
+            echo "No project ZIP found; using repository files."
           fi
 
-      - name: Configure Maven mirrors to avoid rate limits
+      - name: Configure Maven mirrors
         shell: bash
         run: |
           cat > settings.gradle.kts <<'EOF'
@@ -75,7 +72,13 @@ jobs:
         with:
           repository: ggml-org/llama.cpp
           ref: master
-          path: engine/llama.cpp
+          path: llama.cpp
+
+      - name: Verify llama.cpp directory
+        shell: bash
+        run: |
+          test -f llama.cpp/CMakeLists.txt
+          echo "llama.cpp successfully downloaded into repository root."
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -88,8 +91,6 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      # GitHub's Ubuntu runner already contains Android command-line tools.
-      # Avoid android-actions/setup-android, which was failing while invoking sdkmanager.
       - name: Accept Android SDK licenses and install required packages
         shell: bash
         run: |
@@ -102,7 +103,7 @@ jobs:
           fi
           echo "Using: $SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
             "platform-tools" \
             "platforms;android-36" \
             "build-tools;36.0.0" \
