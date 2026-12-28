@@ -1,0 +1,4 @@
+Kalypt AI (ELUPON)
+The "Kalypt 1 Base" model is based on Qwen3-1.7B by the Qwen team (Apache License 2.0),
+GGUF Q4_K_M quantization by Unsloth. https://www.apache.org/licenses/LICENSE-2.0
+Inference: llama.cpp (MIT), Copyright (c) 2023-2026 The ggml authors.
