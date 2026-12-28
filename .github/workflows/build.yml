@@ -1,0 +1,67 @@
+name: Build Kalypt AI APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['Kalypt-AI.zip', '.github/workflows/build.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Распаковка архива в корень репозитория
+        run: |
+          test -f Kalypt-AI.zip || { echo "::error::Загрузите Kalypt-AI.zip в корень репозитория"; exit 1; }
+          unzip -o Kalypt-AI.zip -x '.github/*'
+
+      - name: Сохранение распакованных файлов в репозиторий
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -m "Unpack Kalypt-AI.zip" && git push; }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Android SDK, NDK, CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Постоянный ключ подписи (для обновлений поверх)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: kalypt-keystore-v1
+
+      - name: Загрузка модели и встраивание в проект
+        run: |
+          curl -L --fail --retry 5 -o "$RUNNER_TEMP/model.gguf" \
+            https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf
+          head -c 4 "$RUNNER_TEMP/model.gguf" | grep -q GGUF
+          mkdir -p app/src/main/assets/model
+          split -b 400m -d --additional-suffix=.gguf "$RUNNER_TEMP/model.gguf" app/src/main/assets/model/part_
+          rm "$RUNNER_TEMP/model.gguf"
+
+      - name: Сборка APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kalypt-AI-apk
+          path: app/build/outputs/apk/release/*.apk
+          compression-level: 0
