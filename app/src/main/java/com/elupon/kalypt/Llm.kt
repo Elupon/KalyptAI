@@ -5,12 +5,12 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 fun interface TokenCallback { fun emit(bytes: ByteArray) }
-data class Msg(val user: Boolean, val text: String)
+data class Msg(val user: Boolean, val text: String, val file: String = "", val data: String = "")
 
 object Llm {
     init { System.loadLibrary("kalypt") }
     private external fun load(path: String, threads: Int): Boolean
-    private external fun generate(prompt: ByteArray, callback: TokenCallback): Int
+    private external fun generate(prompt: ByteArray, temp: Float, callback: TokenCallback): Int
     external fun stop()
 
     private const val SYSTEM = "Ты Kalypt 1 Base — локальная нейросеть приложения Kalypt AI, созданного ELUPON. " +
@@ -42,23 +42,23 @@ object Llm {
         return load(model.absolutePath, threads)
     }
 
-    fun reply(history: List<Msg>, onText: (String) -> Unit) {
+    fun reply(history: List<Msg>, extra: String, temp: Float, onText: (String) -> Unit) {
         val question = history.last().text.trim()
         if (identityRu.matches(question)) return onText(IDENTITY)
         if (identityEn.matches(question)) return onText("I am Kalypt 1 Base, the model of Kalypt AI by ELUPON. I am not Qwen.")
         var from = 0
         while (true) {
             val prompt = buildString {
-                append("<|im_start|>system\n$SYSTEM<|im_end|>\n")
+                append("<|im_start|>system\n$SYSTEM $extra<|im_end|>\n")
                 history.drop(from).forEach {
                     val role = if (it.user) "user" else "assistant"
-                    append("<|im_start|>$role\n${it.text.replace("<|", "< |")}<|im_end|>\n")
+                    append("<|im_start|>$role\n${(it.data + it.text).replace("<|", "< |")}<|im_end|>\n")
                 }
                 // пустой блок think отключает режим размышлений
                 append("<|im_start|>assistant\n<think>\n\n</think>\n\n")
             }
             val bytes = ByteArrayOutputStream()
-            val code = generate(prompt.toByteArray()) { bytes.write(it); onText(bytes.toString("UTF-8")) }
+            val code = generate(prompt.toByteArray(), temp) { bytes.write(it); onText(bytes.toString("UTF-8")) }
             if (code == 0) return
             if (code == 1 && from + 2 < history.size) { from += 2; continue }
             return onText(if (code == 1) "Сообщение слишком длинное. Сократите его." else "Ошибка генерации. Начните новый чат.")

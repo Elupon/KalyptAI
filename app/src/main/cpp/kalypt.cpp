@@ -32,7 +32,7 @@ Java_com_elupon_kalypt_Llm_stop(JNIEnv *, jobject) { stop_flag = true; }
 
 // 0 = ok, 1 = prompt too long, 2 = decode error
 extern "C" JNIEXPORT jint JNICALL
-Java_com_elupon_kalypt_Llm_generate(JNIEnv *env, jobject, jbyteArray prompt, jobject callback) {
+Java_com_elupon_kalypt_Llm_generate(JNIEnv *env, jobject, jbyteArray prompt, jfloat temp, jobject callback) {
     stop_flag = false;
     std::string text(env->GetArrayLength(prompt), '\0');
     env->GetByteArrayRegion(prompt, 0, (jsize) text.size(), (jbyte *) &text[0]);
@@ -51,7 +51,7 @@ Java_com_elupon_kalypt_Llm_generate(JNIEnv *env, jobject, jbyteArray prompt, job
     llama_sampler_chain_add(s, llama_sampler_init_penalties(64, 1.1f, 0.0f, 0.0f));
     llama_sampler_chain_add(s, llama_sampler_init_top_k(20));
     llama_sampler_chain_add(s, llama_sampler_init_top_p(0.8f, 1));
-    llama_sampler_chain_add(s, llama_sampler_init_temp(0.7f));
+    llama_sampler_chain_add(s, llama_sampler_init_temp(temp));
     llama_sampler_chain_add(s, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
     jmethodID emit = env->GetMethodID(env->GetObjectClass(callback), "emit", "([B)V");
     int result = 0;
