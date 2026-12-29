@@ -48,7 +48,10 @@ enum class Kind(val title: String, private val file: String, val url: String, va
     PRO("Kalypt 1 Professional", "kalypt-1-pro.gguf",
         "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf", "около 3 ГБ, нужно от 8 ГБ ОЗУ"),
     ULTIMATE("Kalypt 1 Ultimate", "kalypt-1-ultimate.gguf",
-        "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf", "около 6 ГБ, нужно от 12 ГБ ОЗУ");
+        "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf", "около 6 ГБ, нужно от 12 ГБ ОЗУ"),
+    ULTRA("Kalypt 1.5 Ultra Max", "kalypt-15-ultra-max.gguf",
+        "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-IQ2_XXS.gguf",
+        "около 9–10 ГБ. Внимание: запустится не на каждом смартфоне! Нужно от 16 ГБ ОЗУ, отвечает очень медленно, телефон будет греться.");
     fun path(c: Context) = File(c.filesDir, file)
 }
 
@@ -87,7 +90,7 @@ fun ModelList(modifier: Modifier, selected: Kind, busy: Boolean, choose: (Kind) 
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(kind.title + if (kind == selected) " ✓" else "", style = MaterialTheme.typography.titleMedium)
-                    Text(kind.info)
+                    Text(kind.info, color = if (kind == Kind.ULTRA) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     Button(enabled = !busy && !loading, onClick = {
                         if (exists) choose(kind) else {
                             loading = true
@@ -143,17 +146,74 @@ fun ChatList(modifier: Modifier, busy: Boolean, create: () -> Unit, open: (Long)
     }
 }
 
-fun webSearch(query: String): String = runCatching {
-    val url = "https://html.duckduckgo.com/html/?q=" + java.net.URLEncoder.encode(query.take(200), "UTF-8")
-    val connection = java.net.URL(url).openConnection()
-    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
+private fun fetch(url: String, body: String?): String = runCatching {
+    val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36")
+    connection.setRequestProperty("Accept-Language", "ru,en;q=0.8")
     connection.connectTimeout = 10000; connection.readTimeout = 10000
-    val html = connection.getInputStream().bufferedReader().use { it.readText() }
-    fun clean(s: String) = android.text.Html.fromHtml(s, 0).toString().trim()
-    val titles = Regex("class=\"result__a\"[^>]*>(.*?)</a>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }
-    val texts = Regex("class=\"result__snippet\"[^>]*>(.*?)</a>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }
-    titles.zip(texts).take(4).joinToString("\n") { "- ${it.first}: ${it.second}" }
+    if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(body.toByteArray()) } }
+    connection.inputStream.bufferedReader().use { it.readText() }
 }.getOrDefault("")
+
+private fun clean(s: String) = android.text.Html.fromHtml(s, 0).toString().trim()
+
+fun webSearch(query: String): String {
+    val q = "q=" + java.net.URLEncoder.encode(query.take(200), "UTF-8")
+    fun parse(html: String, title: String, text: String): String {
+        fun all(p: String) = Regex(p, RegexOption.DOT_MATCHES_ALL).findAll(html).map { clean(it.groupValues[1]) }.toList()
+        return all(title).zip(all(text)).take(4).joinToString("\n") { "- ${it.first}: ${it.second.take(300)}" }
+    }
+    val main = parse(fetch("https://html.duckduckgo.com/html/", q),
+        "class=\"result__a\"[^>]*>(.*?)</a>", "class=\"result__snippet\"[^>]*>(.*?)</a>")
+    if (main.isNotEmpty()) return main
+    val lite = parse(fetch("https://lite.duckduckgo.com/lite/", q),
+        "class=['\"]result-link['\"][^>]*>(.*?)</a>", "class=['\"]result-snippet['\"][^>]*>(.*?)</td>")
+    if (lite.isNotEmpty()) return lite
+    // запасной источник, если DuckDuckGo показал проверку на робота
+    val wiki = fetch("https://ru.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=4&sr" + "search=" + q.removePrefix("q="), null)
+    return runCatching {
+        val a = JSONObject(wiki).getJSONObject("query").getJSONArray("search")
+        (0 until a.length()).joinToString("\n") { val o = a.getJSONObject(it); "- ${o.getString("title")} (Википедия): ${clean(o.getString("snippet"))}" }
+    }.getOrDefault("")
+}
+
+/** Убирает лишние ``` вокруг содержимого тегов file и run. */
+fun unfence(s: String): String {
+    val lines = s.trim('\n').lines().toMutableList()
+    if (lines.firstOrNull()?.trim()?.startsWith("```") == true) lines.removeAt(0)
+    if (lines.lastOrNull()?.trim()?.startsWith("```") == true) lines.removeAt(lines.lastIndex)
+    return lines.joinToString("\n")
+}
+
+/** Делит ответ на текст (name = null) и код. Незакрытый блок остаётся кодом. */
+fun segments(text: String): List<Pair<String?, String>> {
+    val out = mutableListOf<Pair<String?, String>>()
+    val buf = StringBuilder()
+    var name: String? = null
+    var end = ""
+    fun flush() {
+        val body = if (end.startsWith("<")) unfence(buf.toString()) else buf.toString().trimEnd()
+        if (name != null || body.isNotBlank()) out.add(name to body)
+        buf.clear()
+    }
+    text.replace(Regex("(<file name=\"[^\"\n]*\">|<run>|</file>|</run>)"), "\n$1\n").lines().forEach { line ->
+        val t = line.trim()
+        if (name == null) {
+            val open = when {
+                t.startsWith("<file name=") -> t.substringAfter('"').substringBefore('"') to "</file>"
+                t == "<run>" -> "sh" to "</run>"
+                t.startsWith("```") -> t.trimStart('`').trim() to t.takeWhile { it == '`' }
+                else -> null
+            }
+            if (open == null) buf.appendLine(line) else { flush(); name = open.first; end = open.second }
+        } else {
+            val closed = if (end.startsWith("<")) t == end else t.startsWith(end) && t.all { it == '`' }
+            if (closed) { flush(); name = null; end = "" } else if (buf.isNotEmpty() || line.isNotBlank()) buf.appendLine(line)
+        }
+    }
+    flush()
+    return out
+}
 
 fun saveBlocks(text: String, home: File) {
     Regex("<file name=\"([^\"]+)\">\\n?(.*?)</file>", RegexOption.DOT_MATCHES_ALL).findAll(text).forEach {
@@ -161,7 +221,7 @@ fun saveBlocks(text: String, home: File) {
         runCatching {
             val file = File(home, name)
             if (file.exists()) file.copyTo(File(home, "$name.bak"), overwrite = true)
-            file.writeText(it.groupValues[2])
+            file.writeText(unfence(it.groupValues[2]))
         }
     }
 }
@@ -182,14 +242,10 @@ private fun highlight(code: String): AnnotatedString = buildAnnotatedString {
 @Composable
 fun Rich(text: String) {
     val clipboard = LocalClipboardManager.current
-    val normal = text.replace(Regex("<file name=\"([^\"]+)\">\\n?"), "\n```$1\n")
-        .replace("<run>", "\n```sh\n").replace(Regex("</(file|run)>"), "\n```\n")
-    normal.split("```").forEachIndexed { i, part ->
-        if (i % 2 == 0) {
-            if (part.isNotBlank()) SelectionContainer { Text(part.trim(), color = MaterialTheme.colorScheme.onSurface) }
+    segments(text).forEach { (name, code) ->
+        if (name == null) {
+            SelectionContainer { Text(code.trim(), color = MaterialTheme.colorScheme.onSurface) }
         } else {
-            val name = part.substringBefore('\n')
-            val code = part.substringAfter('\n', "").trimEnd()
             Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E1E1E)).padding(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(name, Modifier.weight(1f), Color.LightGray, style = MaterialTheme.typography.labelMedium)

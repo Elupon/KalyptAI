@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 fun Modifier.surfaceStyle(glass: Boolean, color: Color, radius: Int = 26): Modifier {
     val shape = RoundedCornerShape(radius.dp)
     if (!glass) return clip(shape).background(color)
+    if (Build.VERSION.SDK_INT >= 33) return liquid(color, radius)
     val shine = if (MaterialTheme.colorScheme.background.red < 0.5f) 0.14f else 0.55f
     return clip(shape)
         .background(Brush.verticalGradient(listOf(Color.White.copy(shine), color.copy(0.32f), color.copy(0.5f))))
