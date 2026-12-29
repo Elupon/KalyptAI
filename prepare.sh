@@ -37,3 +37,12 @@ cmake -S $T/llama -B $T/llb -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/27.2.124790
   -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
 cmake --build $T/llb --target llama-mtmd-cli -j "$(nproc)"
 cp "$(find $T/llb -type f -name llama-mtmd-cli | head -n 1)" $J/libmtmdcli.so
+
+# Музыка: ace-lm и ace-synth внутри APK
+git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/ServeurpersoCom/acestep.cpp $T/ace
+cmake -S $T/ace -B $T/aceb -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+cmake --build $T/aceb --target ace-lm ace-synth -j "$(nproc)"
+cp "$(find $T/aceb -type f -name ace-lm | head -n 1)" $J/libacelm.so
+cp "$(find $T/aceb -type f -name ace-synth | head -n 1)" $J/libacesynth.so

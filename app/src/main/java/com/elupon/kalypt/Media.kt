@@ -34,7 +34,7 @@ fun say(tts: TextToSpeech, text: String) {
 
 fun imagePrompt(text: String): String? {
     if (text.trim().startsWith("оживи", true)) return text.trim()
-    val m = Regex("^\\s*сгенерируй(те)?[\\s,:]+(.+)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(text) ?: return null
+    val m = Regex("^\\s*сгенерируй(те)?[\\s,:]+(?:(?:мне|пожалуйста)[\\s,]+)*(.+)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(text) ?: return null
     val rest = m.groupValues[2]
     val other = Regex("^(мне )?(код|скрипт|программ|текст|файл|сайт|парол|список|иде[юи])", RegexOption.IGNORE_CASE)
     return if (other.containsMatchIn(rest)) null else rest
@@ -48,6 +48,9 @@ fun makeImage(context: Context, home: File, prompt: String, safe: Boolean, statu
     fun blocked(s: String) = sexual.containsMatchIn(s) || (safe && cruel.containsMatchIn(s))
     val refusal = "Такую картинку я создавать не буду." to null
     if (blocked(prompt)) return refusal
+    if (Regex("^3\\s*-?\\s*[dд]", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
+        return "Генерация 3D-моделей пока не подключена." to null
+    if (Regex("^(музык|песн|трек|мелоди)", RegexOption.IGNORE_CASE).containsMatchIn(prompt)) return makeMusic(context, home, prompt, status)
     val animate = prompt.startsWith("оживи", true)
     val video = animate || prompt.startsWith("видео", true)
     val pack = if (video) Pack.VIDEO else Pack.entries[context.getSharedPreferences("ui", 0).getInt("img", 0)]
@@ -82,4 +85,35 @@ fun makeImage(context: Context, home: File, prompt: String, safe: Boolean, statu
 fun Picture(file: File) {
     val image = remember(file) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } ?: return
     Image(image, file.name, Modifier.fillMaxWidth())
+}
+
+fun makeMusic(context: Context, home: File, prompt: String, status: (String) -> Unit): Pair<String, String?> {
+    if (!Pack.MUSIC.ready(context)) return "Сначала скачайте ${Pack.MUSIC.title} в списке моделей." to null
+    return runCatching {
+        status("Пишу музыку, это займёт много времени…")
+        val work = File(context.cacheDir, "music").apply { deleteRecursively(); mkdirs() }
+        val models = File(work, "models").apply { mkdirs() }
+        val better = Pack.MUSIC_LM.ready(context)
+        val files = Pack.MUSIC.urls.indices.map { Pack.MUSIC.file(context, it) to Pack.MUSIC.urls[it] }
+            .filter { !(better && "5Hz-lm" in it.second) } +
+            (if (better) listOf(Pack.MUSIC_LM.file(context, 0) to Pack.MUSIC_LM.urls[0]) else emptyList())
+        files.forEach { (file, url) -> android.system.Os.symlink(file.path, File(models, url.substringAfterLast('/')).path) }
+        val request = File(work, "request.json")
+        request.writeText(org.json.JSONObject().put("caption", prompt.take(400)).put("vocal_language", "ru").put("duration", 30).toString())
+        val log = File(work, "log.txt")
+        fun run(tool: String, input: File) {
+            val process = ProcessBuilder(context.applicationInfo.nativeLibraryDir + "/" + tool, "--models", models.path, "--request", input.path)
+                .directory(work).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log)).start()
+            if (!process.waitFor(90, TimeUnit.MINUTES)) process.destroyForcibly()
+        }
+        run("libacelm.so", request)
+        run("libacesynth.so", File(work, "request0.json"))
+        val audio = work.listFiles()?.firstOrNull { it.extension in listOf("wav", "mp3") }
+        if (audio == null) "Не получилось:\n${log.readText().takeLast(600)}" to null
+        else {
+            val out = File(home, "music_${System.currentTimeMillis()}.${audio.extension}")
+            audio.copyTo(out)
+            "Готово: $prompt" to out.name
+        }
+    }.getOrElse { "Ошибка генерации: ${it.message}" to null }
 }

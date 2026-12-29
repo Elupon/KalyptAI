@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 private const val HF = "https://huggingface.co/"
+private const val ACE = "Serveurperso/ACE-Step-1.5-GGUF/resolve/main/"
 private const val T5 = "city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q4_K_M.gguf"
 
 // Первые три пакета — модели картинок, их порядок сохраняется в настройках.
@@ -25,6 +26,10 @@ enum class Pack(val title: String, val info: String, val urls: List<String>) {
         "calcuis/wan-1.3b-gguf/resolve/main/wan2.1-vace-1.3b-q4_0.gguf",
         "Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
         "city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf")),
+    MUSIC("Kalypt Dremir-Audio", "Музыка: ACE-Step 1.5 и LM 0.6B, около 4,2 ГБ. Нужно много памяти.", listOf(
+        ACE + "acestep-5Hz-lm-0.6B-Q8_0.gguf", ACE + "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        ACE + "acestep-v15-turbo-Q8_0.gguf", ACE + "vae-BF16.gguf")),
+    MUSIC_LM("Kalypt Dremir-Audio LM 1.7B", "Дополнение для качества, около 1,9 ГБ", listOf(ACE + "acestep-5Hz-lm-1.7B-Q8_0.gguf")),
     VISION("Kalypt Vision", "Распознавание картинок, около 0,8 ГБ", listOf(
         "unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf", "unsloth/Qwen3.5-0.8B-GGUF/resolve/main/mmproj-F16.gguf"));
 
@@ -41,7 +46,7 @@ enum class Pack(val title: String, val info: String, val urls: List<String>) {
                 opts("--sampling-method euler --steps 4 --cfg-scale 1 -W 512 -H 512 --vae-tiling")
             VIDEO -> listOf("-M", "vid_gen", "--diffusion-model", f(0), "--vae", f(1), "--t5xxl", f(2)) +
                 opts("--sampling-method euler --steps 20 --cfg-scale 6 --flow-shift 3 -W 480 -H 272 --video-frames 17 --vae-tiling")
-            VISION -> emptyList()
+            else -> emptyList()
         }
     }
 }
@@ -67,7 +72,7 @@ fun Packs() {
     var chosen by remember { mutableIntStateOf(prefs.getInt("img", 0)) }
     var state by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    Text("Картинки, видео и зрение", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleLarge)
+    Text("Картинки, видео, музыка и зрение", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleLarge)
     Pack.entries.forEach { pack ->
         val ready = state.length >= 0 && pack.ready(c)
         val image = pack.ordinal < 3
@@ -93,4 +98,17 @@ fun Packs() {
         }
     }
     Text(state, color = MaterialTheme.colorScheme.onBackground)
+}
+
+/** Переключает скачанные модели картинок прямо из чата. */
+@Composable
+fun ImageChip() {
+    val c = LocalContext.current.applicationContext
+    val prefs = remember { c.getSharedPreferences("ui", 0) }
+    var chosen by remember { mutableIntStateOf(prefs.getInt("img", 0)) }
+    AssistChip({
+        val ready = Pack.entries.take(3).filter { it.ready(c) }.map { it.ordinal }
+        chosen = ready.firstOrNull { it > chosen } ?: ready.firstOrNull() ?: 0
+        prefs.edit().putInt("img", chosen).apply()
+    }, { Text("Фото: " + Pack.entries[chosen].title.substringAfterLast(' ')) })
 }
