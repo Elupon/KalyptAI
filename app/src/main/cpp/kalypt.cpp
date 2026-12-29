@@ -8,12 +8,13 @@
 static llama_model *model = nullptr;
 static llama_context *ctx = nullptr;
 static std::atomic<bool> stop_flag{false};
-static const int N_CTX = 4096, N_BATCH = 256, N_NEW = 1024;
+static const int N_CTX = 8192, N_BATCH = 256, N_NEW = 2048;
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_elupon_kalypt_Llm_load(JNIEnv *env, jobject, jstring path, jint threads) {
-    if (ctx) return true;
     llama_backend_init();
+    if (ctx) { llama_free(ctx); ctx = nullptr; }
+    if (model) { llama_model_free(model); model = nullptr; }
     const char *p = env->GetStringUTFChars(path, nullptr);
     model = llama_model_load_from_file(p, llama_model_default_params());
     env->ReleaseStringUTFChars(path, p);
