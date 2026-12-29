@@ -2,3 +2,6 @@ app/src/main/assets/model/
 build/
 .gradle/
 .cxx/
+app/src/main/assets/vosk.zip
+app/src/main/assets/tessdata/
+app/src/main/jniLibs/

@@ -71,36 +71,35 @@ fun App() {
         }
         status = if (ready) "Спросите что-нибудь или прикрепите файл." else "Модель не загрузилась. Освободите память и перезапустите приложение."
     }
-    LaunchedEffect(messages.size, messages.lastOrNull()?.text, screen) {
-        if (messages.isNotEmpty()) list.scrollToItem(messages.size - 1, Int.MAX_VALUE / 2)
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) list.scrollToItem(0)
     }
 
     fun send() {
         if (!ready || busy || input.isBlank()) return
         val file = attached
-        var data = ""
-        if (file != null) {
-            val text = runCatching { file.bufferedReader().use { r ->
-                val buf = CharArray(LIMIT + 1); var n = 0
-                while (n < buf.size) { val k = r.read(buf, n, buf.size - n); if (k < 0) break; n += k }
-                String(buf, 0, n)
-            } }.getOrDefault("")
-            data = when {
-                '\u0000' in text || '\uFFFD' in text -> "Прикреплён двоичный файл ${file.name}, ${file.length()} байт. Его содержимое тебе недоступно.\n"
-                text.length > LIMIT -> "Начало файла ${file.name} (файл обрезан, не переписывай его):\n${text.take(LIMIT)}\n\n"
-                else -> "Файл ${file.name}:\n$text\n\nЕсли просят изменить файл, верни его ПОЛНОСТЬЮ в виде <file name=\"${file.name}\">новое содержимое</file>.\n"
-            }
-        }
-        val editable = if (data.startsWith("Файл ")) file!!.name else ""
-        val history = messages + Msg(true, input.trim(), file?.name ?: "", data)
+        val question = input.trim()
+        val old = messages
         input = ""; attached = null; busy = true
-        messages = history + Msg(false, "", editable)
+        messages = old + Msg(true, question, file?.name ?: "") + Msg(false, "")
         val extra = "Файлы в домашней папке: ${files.take(20).joinToString { it.name }}. " +
-            "Новый файл создавай в виде <file name=\"имя\">содержимое</file>. $custom"
+            "Новый файл создавай в виде <file name=\"имя\">содержимое</file>. " +
+            (if (Linux.installed(context)) "Есть Linux Alpine, проект в /root/project. Команду для него пиши в виде <run>команда</run>. " else "") + custom
         scope.launch(Dispatchers.Default) {
-            Llm.reply(history, extra, temp) { messages = history + Msg(false, it, editable) }
+            val data = if (file == null) "" else fileData(context, file)
+            val editable = if (data.startsWith("Файл ")) file!!.name else ""
+            val history = old + Msg(true, question, file?.name ?: "", data)
+            var latest = ""
+            var shown = 0L
+            Llm.reply(history, extra, temp) {
+                latest = it
+                // обновляем экран не чаще 10 раз в секунду
+                val now = System.currentTimeMillis()
+                if (now - shown > 100) { shown = now; messages = history + Msg(false, it, editable) }
+            }
+            messages = history + Msg(false, latest, editable)
             busy = false
-            if (speak) tts.speak(messages.lastOrNull()?.text.orEmpty().take(3000), TextToSpeech.QUEUE_FLUSH, null, "r")
+            if (speak) tts.speak(latest.take(3000), TextToSpeech.QUEUE_FLUSH, null, "r")
         }
     }
 
@@ -123,21 +122,26 @@ fun App() {
             runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> file.inputStream().use { it.copyTo(out) } } }
         }
     }
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return@rememberLauncherForActivityResult
+    var listening by remember { mutableStateOf(false) }
+    val voice = remember { Voice(context.applicationContext) }
+    DisposableEffect(Unit) { onDispose { voice.stop() } }
+    fun heard(said: String) {
+        listening = false
         when (said.lowercase().trim()) {
-            "новый чат" -> if (!busy) messages = emptyList()
-            "открой настройки", "настройки" -> screen = "settings"
-            "открой файлы", "файлы" -> screen = "files"
+            "" -> {}
+            "новый чат" -> { input = ""; if (!busy) messages = emptyList() }
+            "открой настройки", "настройки" -> { input = ""; screen = "settings" }
+            "открой файлы", "файлы" -> { input = ""; screen = "files" }
             else -> { input = said; send() }
         }
     }
+    fun record() {
+        listening = true; tts.stop()
+        scope.launch { if (!voice.start({ input = it }, ::heard)) { listening = false; input = "Не удалось включить микрофон" } }
+    }
+    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) record() }
     fun listen() {
-        tts.stop()
-        runCatching {
-            voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
-        }.onFailure { status = "На телефоне нет распознавания речи." }
+        if (listening) { voice.stop(); heard(input) } else mic.launch(android.Manifest.permission.RECORD_AUDIO)
     }
 
     val dark = if (theme == 0) isSystemInDarkTheme() else theme == 2
@@ -159,7 +163,7 @@ fun App() {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth().surfaceStyle(glass, c.surfaceContainer).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        val title = when (current) { "settings" -> "Настройки"; "files" -> "Файлы"; else -> "Kalypt AI" }
+                        val title = when (current) { "settings" -> "Настройки"; "files" -> "Файлы"; "terminal" -> "Терминал"; else -> "Kalypt AI" }
                         Text(title, Modifier.weight(1f).padding(10.dp), c.onSurface, style = MaterialTheme.typography.titleLarge)
                         if (current == "chat") {
                             TextButton({ refresh(); screen = "files" }) { Text("Файлы") }
@@ -184,10 +188,13 @@ fun App() {
                             Slider(temp, { temp = it }, valueRange = 0.1f..1.2f, onValueChangeFinished = { save() })
                             OutlinedTextField(custom, { custom = it.take(500); save() }, Modifier.fillMaxWidth(), label = { Text("Ваши инструкции для Kalypt") })
                             OutlinedButton({ messages = emptyList() }, enabled = !busy) { Text("Очистить чат") }
-                            Text("Kalypt AI 1.1 от ELUPON. Kalypt 1 Base основана на Qwen3-1.7B (Apache 2.0). Движок llama.cpp (MIT).",
+                            LinuxSetup()
+                            Text("Kalypt AI 1.2 от ELUPON. Kalypt 1 Base основана на Qwen3-1.7B (Apache 2.0). Движок llama.cpp (MIT).",
                                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
+                        "terminal" -> Terminal(home, Modifier.weight(1f).surfaceStyle(glass, c.surfaceContainer)) { refresh() }
                         "files" -> {
+                            OutlinedButton({ screen = "terminal" }) { Text("Терминал Linux") }
                             Button({ pick.launch(arrayOf("*/*")) }) { Text("Добавить файл") }
                             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(files, key = { it.name }) { f ->
@@ -206,15 +213,18 @@ fun App() {
                             if (messages.isEmpty()) Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
                                 if (!ready) LoadingIndicator(Modifier.size(96.dp))
                                 Text(status, Modifier.padding(24.dp), c.onBackground, style = MaterialTheme.typography.headlineSmall)
-                            } else LazyColumn(Modifier.weight(1f), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                itemsIndexed(messages) { index, m ->
-                                    Box(Modifier.animateItem().fillMaxWidth(), if (m.user) Alignment.CenterEnd else Alignment.CenterStart) {
-                                        Column(Modifier.widthIn(max = 320.dp).animateContentSize()
+                            } else LazyColumn(Modifier.weight(1f), list, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+                                itemsIndexed(messages.asReversed(), key = { i, _ -> messages.size - 1 - i }) { index, m ->
+                                    Box(Modifier.animateItem(placementSpec = null).fillMaxWidth(), if (m.user) Alignment.CenterEnd else Alignment.CenterStart) {
+                                        Column(Modifier.widthIn(max = 320.dp)
                                             .surfaceStyle(glass, if (m.user) c.primaryContainer else c.surfaceContainerHigh, 22).padding(14.dp)) {
                                             if (m.user && m.file.isNotEmpty()) Text("Файл: ${m.file}", color = c.primary)
                                             if (!m.user && m.text.isEmpty()) LoadingIndicator(Modifier.size(40.dp))
                                             else SelectionContainer { Text(m.text, color = c.onSurface) }
-                                            if (!m.user && !(busy && index == messages.lastIndex)) FileSave(m, home) { refresh() }
+                                            if (!m.user && !(busy && index == 0)) {
+                                                FileSave(m, home) { refresh() }
+                                                RunButton(m, home) { input = it; refresh() }
+                                            }
                                         }
                                     }
                                 }
@@ -228,7 +238,7 @@ fun App() {
                                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton({ pick.launch(arrayOf("*/*")) }) { Text("Файл") }
-                                    TextButton({ listen() }, enabled = ready && !busy) { Text("Голос") }
+                                    TextButton({ listen() }, enabled = ready && !busy) { Text(if (listening) "Слушаю… стоп" else "Голос") }
                                     Spacer(Modifier.weight(1f))
                                     Button({ if (busy) Llm.stop() else send() }, enabled = ready && (busy || input.isNotBlank())) {
                                         Text(if (busy) "Стоп" else "Отправить")

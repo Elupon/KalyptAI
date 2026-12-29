@@ -11,8 +11,8 @@ android {
         applicationId = "com.elupon.kalypt"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_static") } }
     }
@@ -22,9 +22,14 @@ android {
     androidResources { noCompress += "gguf" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libproot*.so" } }
     lint { checkReleaseBuilds = false }
 }
 dependencies {
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3:1.4.0-alpha10")
     implementation("androidx.activity:activity-compose:1.9.3")
