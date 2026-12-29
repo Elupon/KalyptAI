@@ -51,14 +51,14 @@ half4 main(float2 xy) {
     float2 d = abs(q) - hs + r;
     float depth = r - length(max(d, 0.0)) - min(max(d.x, d.y), 0.0);
     float2 n = max(d.x, d.y) > 0.0 ? sign(q) * normalize(max(d, 0.0)) : (d.x > d.y ? float2(sign(q.x), 0.0) : float2(0.0, sign(q.y)));
-    float bend = 1.0 - clamp(depth / (22.0 * px), 0.0, 1.0);
+    float bend = 1.0 - clamp(depth / (38.0 * px), 0.0, 1.0);
     float edge = lens * bend * bend;
-    float2 p = origin + xy - n * edge * 40.0 * px;
-    float2 split = n * edge * 7.0 * px;
+    float2 p = origin + xy - n * edge * 95.0 * px - q * 0.10 * lens;
+    float2 split = n * edge * 20.0 * px;
     half3 col = half3(scene(p - split).r, scene(p).g, scene(p + split).b);
     col = mix(col, tint.rgb, tint.a);
-    float rim = lens * (1.0 - smoothstep(0.0, 2.0 * px, depth)) * (0.2 + 0.7 * abs(dot(n, float2(-0.6, -0.8))));
-    col += half3(half(rim + edge * 0.08));
+    float rim = lens * (1.0 - smoothstep(0.0, 3.5 * px, depth)) * (0.35 + 0.9 * abs(dot(n, float2(-0.6, -0.8))));
+    col += half3(half(rim + edge * 0.18));
     return half4(col, 1.0);
 }
 """
@@ -85,7 +85,7 @@ fun Modifier.liquid(tint: Color?, radius: Int): Modifier {
             shader.setColorUniform("c1", c.primary.toArgb())
             shader.setColorUniform("c2", c.tertiary.toArgb())
             shader.setColorUniform("c3", c.secondary.toArgb())
-            shader.setColorUniform("tint", (tint?.copy(alpha = 0.16f) ?: Color.Transparent).toArgb())
+            shader.setColorUniform("tint", (tint?.copy(alpha = 0.10f) ?: Color.Transparent).toArgb())
             drawRect(brush)
         }
 }

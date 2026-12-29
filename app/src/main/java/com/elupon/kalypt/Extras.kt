@@ -50,14 +50,19 @@ import java.util.concurrent.TimeUnit
 
 fun fileData(context: Context, file: File): String = runCatching {
     if (file.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp", "bmp")) return@runCatching seeImage(context, file)
+    val ext = file.extension.lowercase()
+    if (ext in listOf("docx", "pptx", "xlsx", "odt", "odp", "ods")) return@runCatching "Документ ${file.name}, его текст:\n${officeText(file).take(6000)}\n\n"
+    if (ext == "pdf") return@runCatching "Документ ${file.name} (первые страницы):\n${pdfText(context, file).take(6000)}\n\n"
+    if (ext in listOf("zip", "apk", "jar")) return@runCatching "Архив ${file.name}, внутри:\n" +
+        java.util.zip.ZipFile(file).use { z -> z.entries().toList().asSequence().take(100).joinToString("\n") { it.name } } + "\n"
     val text = file.bufferedReader().use { r ->
-        val buf = CharArray(3001); var n = 0
+        val buf = CharArray(6001); var n = 0
         while (n < buf.size) { val k = r.read(buf, n, buf.size - n); if (k < 0) break; n += k }
         String(buf, 0, n)
     }
     when {
         '\u0000' in text || '\uFFFD' in text -> "Прикреплён двоичный файл ${file.name}. Его содержимое тебе недоступно.\n"
-        text.length > 3000 -> "Начало файла ${file.name} (файл обрезан, не переписывай его):\n${text.take(3000)}\n\n"
+        text.length > 6000 -> "Начало файла ${file.name} (файл обрезан, не переписывай его):\n${text.take(6000)}\n\n"
         else -> "Файл ${file.name}:\n$text\n\nЕсли просят изменить файл, верни его ПОЛНОСТЬЮ в виде <file name=\"${file.name}\">новое содержимое</file>.\n"
     }
 }.getOrDefault("Прикреплённый файл прочитать не удалось.\n")
@@ -69,6 +74,37 @@ private fun seeImage(context: Context, file: File): String {
     val bitmap = BitmapFactory.decodeFile(file.path, options)!!
     val labels = Tasks.await(ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS).process(InputImage.fromBitmap(bitmap, 0)))
         .take(8).joinToString { "${it.text} ${(it.confidence * 100).toInt()}%" }
+    val text = ocr(context, bitmap)
+    return "Пользователь прикрепил картинку. Саму картинку ты не видишь, есть только результат анализа. " +
+        "Объекты (по-английски, могут быть ошибки): $labels.\nРаспознанный текст:\n$text\n\n"
+}
+
+private fun officeText(file: File): String = java.util.zip.ZipFile(file).use { zip ->
+    val wanted = Regex("word/document\\.xml|ppt/slides/slide\\d+\\.xml|xl/sharedStrings\\.xml|content\\.xml")
+    zip.entries().toList().asSequence().filter { wanted.matches(it.name) }
+        .sortedBy { it.name.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        .joinToString("\n---\n") { e ->
+            val xml = zip.getInputStream(e).bufferedReader().use { it.readText() }
+                .replace(Regex("</(w:p|a:p|text:p|si)>"), "\n").replace(Regex("<[^>]+>"), "")
+            android.text.Html.fromHtml(xml.replace("\n", "<br>"), 0).toString().trim()
+        }
+}
+
+private fun pdfText(context: Context, file: File): String {
+    val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+    return android.graphics.pdf.PdfRenderer(fd).use { pdf ->
+        (0 until minOf(pdf.pageCount, 4)).joinToString("\n") { i ->
+            pdf.openPage(i).use { page ->
+                val bitmap = android.graphics.Bitmap.createBitmap(page.width * 2, page.height * 2, android.graphics.Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(android.graphics.Color.WHITE)
+                page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                ocr(context, bitmap)
+            }
+        }
+    }
+}
+
+private fun ocr(context: Context, bitmap: android.graphics.Bitmap): String {
     val data = File(context.filesDir, "ocr")
     File(data, "tessdata").mkdirs()
     listOf("rus", "eng").forEach { lang ->
@@ -78,8 +114,7 @@ private fun seeImage(context: Context, file: File): String {
     val tess = TessBaseAPI()
     val text = if (tess.init(data.path, "rus+eng")) { tess.setImage(bitmap); tess.utF8Text.orEmpty().take(2000) } else ""
     tess.recycle()
-    return "Пользователь прикрепил картинку. Саму картинку ты не видишь, есть только результат анализа. " +
-        "Объекты (по-английски, могут быть ошибки): $labels.\nРаспознанный текст:\n$text\n\n"
+    return text
 }
 
 class Voice(private val context: Context) {
@@ -202,7 +237,7 @@ fun Terminal(home: File, modifier: Modifier, done: () -> Unit) {
 /** Команда от модели выполняется только после нажатия пользователя. */
 @Composable
 fun RunButton(m: Msg, home: File, send: (String) -> Unit) {
-    val command = Regex("<run>(.*?)</run>|```(?:sh|bash)\\n(.*?)```", RegexOption.DOT_MATCHES_ALL).find(m.text)
+    val command = Regex("<run>(.*?)</run>|```(?:sh|bash)\\n(.*?)```", RegexOption.DOT_MATCHES_ALL).find(answer(m.text))
         ?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }?.trim() ?: return
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()

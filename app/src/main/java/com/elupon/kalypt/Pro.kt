@@ -51,7 +51,10 @@ enum class Kind(val title: String, private val file: String, val url: String, va
         "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf", "около 6 ГБ, нужно от 12 ГБ ОЗУ"),
     ULTRA("Kalypt 1.5 Ultra Max", "kalypt-15-ultra-max.gguf",
         "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-IQ2_XXS.gguf",
-        "около 9–10 ГБ. Внимание: запустится не на каждом смартфоне! Нужно от 16 ГБ ОЗУ, отвечает очень медленно, телефон будет греться.");
+        "около 9–10 ГБ. Внимание: запустится не на каждом смартфоне! Нужно от 16 ГБ ОЗУ, отвечает очень медленно, телефон будет греться."),
+    IMAGE("Kalypt Dremir-Image Base", "dremir.gguf",
+        "https://huggingface.co/haven-ai-companion/dreamshaper8-lcm-gguf/resolve/main/DreamShaper8_LCM_q4_0.gguf",
+        "Картинки по слову «сгенерируй», около 1,6 ГБ");
     fun path(c: Context) = File(c.filesDir, file)
 }
 
@@ -91,7 +94,7 @@ fun ModelList(modifier: Modifier, selected: Kind, busy: Boolean, choose: (Kind) 
                 Column(Modifier.padding(16.dp)) {
                     Text(kind.title + if (kind == selected) " ✓" else "", style = MaterialTheme.typography.titleMedium)
                     Text(kind.info, color = if (kind == Kind.ULTRA) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                    Button(enabled = !busy && !loading, onClick = {
+                    Button(enabled = !busy && !loading && !(exists && kind == Kind.IMAGE), onClick = {
                         if (exists) choose(kind) else {
                             loading = true
                             // не отменяется при уходе с экрана
@@ -100,7 +103,7 @@ fun ModelList(modifier: Modifier, selected: Kind, busy: Boolean, choose: (Kind) 
                                 loading = false
                             }
                         }
-                    }) { Text(if (exists) "Выбрать" else "Скачать") }
+                    }) { Text(if (!exists) "Скачать" else if (kind == Kind.IMAGE) "Готова" else "Выбрать") }
                 }
             }
         }
@@ -165,7 +168,16 @@ fun webSearch(query: String): String {
     }
     val main = parse(fetch("https://html.duckduckgo.com/html/", q),
         "class=\"result__a\"[^>]*>(.*?)</a>", "class=\"result__snippet\"[^>]*>(.*?)</a>")
-    if (main.isNotEmpty()) return main
+    if (main.isNotEmpty()) {
+        val pages = Regex("uddg=([^&\"]+)").findAll(fetch("https://html.duckduckgo.com/html/", q))
+            .map { java.net.URLDecoder.decode(it.groupValues[1], "UTF-8") }.distinct().filter { "duckduckgo.com" !in it }.take(2)
+            .map { url ->
+                val body = fetch(url, null).take(300000)
+                    .replace(Regex("(?is)<(script|style|nav|header|footer)[^>]*>.*?</\\1>"), " ")
+                clean(body).replace(Regex("\\s+"), " ").take(1800)
+            }.filter { it.length > 200 }.joinToString("\n\n")
+        return main + "\n\nСодержимое страниц:\n" + pages
+    }
     val lite = parse(fetch("https://lite.duckduckgo.com/lite/", q),
         "class=['\"]result-link['\"][^>]*>(.*?)</a>", "class=['\"]result-snippet['\"][^>]*>(.*?)</td>")
     if (lite.isNotEmpty()) return lite
@@ -242,7 +254,13 @@ private fun highlight(code: String): AnnotatedString = buildAnnotatedString {
 @Composable
 fun Rich(text: String) {
     val clipboard = LocalClipboardManager.current
-    segments(text).forEach { (name, code) ->
+    var open by remember { mutableStateOf(false) }
+    if (text.startsWith("<think>")) {
+        TextButton({ open = !open }) { Text(if ("</think>" in text) "Размышления" else "Думаю…") }
+        if (open) Text(text.removePrefix("<think>").substringBefore("</think>").trim(), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    segments(answer(text)).forEach { (name, code) ->
         if (name == null) {
             SelectionContainer { Text(code.trim(), color = MaterialTheme.colorScheme.onSurface) }
         } else {

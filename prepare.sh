@@ -19,3 +19,12 @@ cp $U/bin/proot $J/libproot.so
 cp $U/libexec/proot/loader $J/libproot-loader.so
 cp -L $U/lib/libtalloc.so.2 $J/libtalloc.so
 cp $U/lib/libandroid-shmem.so $J/
+
+# Движок генерации картинок: отдельная программа внутри APK
+git clone --depth 1 --recursive --shallow-submodules https://github.com/leejet/stable-diffusion.cpp $T/sd
+cmake -S $T/sd -B $T/sdb -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DSD_WEBP=OFF -DSD_WEBM=OFF \
+  -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+cmake --build $T/sdb --target sd-cli -j "$(nproc)"
+cp "$(find $T/sdb -type f -name sd-cli | head -n 1)" $J/libsd.so

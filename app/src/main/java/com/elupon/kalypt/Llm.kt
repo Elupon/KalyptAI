@@ -13,6 +13,7 @@ object Llm {
     private external fun generate(prompt: ByteArray, temp: Float, callback: TokenCallback): Int
     external fun stop()
 
+    var think = false
     private var kind = Kind.BASE
     private val system get() = "Ты ${kind.title} — локальная нейросеть приложения Kalypt AI, созданного ELUPON. " +
         "Ты не Qwen. Если спрашивают, кто ты, отвечай, что ты ${kind.title} от ELUPON. " +
@@ -54,13 +55,13 @@ object Llm {
                 append("<|im_start|>system\n$system $extra<|im_end|>\n")
                 history.drop(from).forEach {
                     val role = if (it.user) "user" else "assistant"
-                    append("<|im_start|>$role\n${(it.data + it.text).replace("<|", "< |")}<|im_end|>\n")
+                    append("<|im_start|>$role\n${(it.data + if (it.user) it.text else answer(it.text)).replace("<|", "< |")}<|im_end|>\n")
                 }
                 // пустой блок think отключает режим размышлений
-                append("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+                append("<|im_start|>assistant\n<think>\n" + if (think) "" else "\n</think>\n\n")
             }
             val bytes = ByteArrayOutputStream()
-            val code = generate(prompt.toByteArray(), temp) { bytes.write(it); onText(bytes.toString("UTF-8")) }
+            val code = generate(prompt.toByteArray(), temp) { bytes.write(it); onText((if (think) "<think>\n" else "") + bytes.toString("UTF-8")) }
             if (code == 0) return
             if (code == 1 && from + 2 < history.size) { from += 2; continue }
             return onText(if (code == 1) "Сообщение слишком длинное. Сократите его." else "Ошибка генерации. Начните новый чат.")
