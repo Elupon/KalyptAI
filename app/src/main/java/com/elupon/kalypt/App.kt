@@ -231,7 +231,7 @@ fun App() {
                             OutlinedTextField(custom, { custom = it.take(500); save() }, Modifier.fillMaxWidth(), label = { Text("Ваши инструкции для Kalypt") })
                             OutlinedButton({ Chats.delete(context, chatId); messages = emptyList() }, enabled = !busy) { Text("Очистить чат") }
                             LinuxSetup()
-                            Text("Kalypt AI 1.5 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).",
+                            Text("Kalypt AI 1.6 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).",
                                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         "chats" -> ChatList(Modifier.weight(1f), busy, { newChat(); screen = "chat" },
@@ -262,7 +262,7 @@ fun App() {
                             if (messages.isEmpty()) Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
                                 if (!ready) LoadingIndicator(Modifier.size(96.dp))
                                 Text(status, Modifier.padding(24.dp), c.onBackground, style = MaterialTheme.typography.headlineSmall)
-                            } else LazyColumn(Modifier.weight(1f), list, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+                            } else LazyColumn(Modifier.weight(1f).textLens(glass), list, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
                                 itemsIndexed(messages.asReversed(), key = { i, _ -> messages.size - 1 - i }) { index, m ->
                                     Box(Modifier.animateItem(placementSpec = null).fillMaxWidth(), if (m.user) Alignment.CenterEnd else Alignment.CenterStart) {
                                         Column(Modifier.widthIn(max = 320.dp)

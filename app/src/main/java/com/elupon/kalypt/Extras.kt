@@ -75,6 +75,8 @@ private fun seeImage(context: Context, file: File): String {
     val labels = Tasks.await(ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS).process(InputImage.fromBitmap(bitmap, 0)))
         .take(8).joinToString { "${it.text} ${(it.confidence * 100).toInt()}%" }
     val text = ocr(context, bitmap)
+    val seen = describe(context, file)
+    if (seen.isNotBlank()) return "Пользователь прикрепил картинку. Её описание от модели зрения: $seen\nРаспознанный текст:\n$text\n\n"
     return "Пользователь прикрепил картинку. Саму картинку ты не видишь, есть только результат анализа. " +
         "Объекты (по-английски, могут быть ошибки): $labels.\nРаспознанный текст:\n$text\n\n"
 }

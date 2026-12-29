@@ -12,6 +12,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalView
@@ -88,4 +90,32 @@ fun Modifier.liquid(tint: Color?, radius: Int): Modifier {
             shader.setColorUniform("tint", (tint?.copy(alpha = 0.10f) ?: Color.Transparent).toArgb())
             drawRect(brush)
         }
+}
+
+private const val LENS = """
+uniform shader content;
+uniform float2 size;
+uniform float px;
+half4 main(float2 p) {
+    float band = 36.0 * px;
+    float top = 1.0 - clamp(p.y / band, 0.0, 1.0);
+    float bottom = 1.0 - clamp((size.y - p.y) / band, 0.0, 1.0);
+    float k = top * top - bottom * bottom;
+    float2 q = float2(p.x - (p.x - size.x * 0.5) * 0.12 * abs(k), p.y + k * 22.0 * px);
+    float2 s = float2(0.0, k * 5.0 * px);
+    half4 mid = content.eval(q);
+    return half4(content.eval(q - s).r, mid.g, content.eval(q + s).b, mid.a);
+}
+"""
+
+/** Преломляет текст у стеклянных панелей. */
+@Composable
+fun Modifier.textLens(on: Boolean): Modifier {
+    if (!on || android.os.Build.VERSION.SDK_INT < 33) return this
+    val shader = remember { RuntimeShader(LENS) }
+    return graphicsLayer {
+        shader.setFloatUniform("size", size.width, size.height)
+        shader.setFloatUniform("px", density)
+        renderEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+    }
 }

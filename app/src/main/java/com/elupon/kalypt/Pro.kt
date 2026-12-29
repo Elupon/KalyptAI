@@ -59,9 +59,9 @@ enum class Kind(val title: String, private val file: String, val url: String, va
 }
 
 /** Загрузка с продолжением после обрыва. */
-private fun download(c: Context, kind: Kind, progress: (Int) -> Unit) {
-    val part = File(kind.path(c).path + ".part")
-    val connection = java.net.URL(kind.url).openConnection() as java.net.HttpURLConnection
+fun download(target: File, url: String, progress: (Int) -> Unit) {
+    val part = File(target.path + ".part")
+    val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
     val have = part.length()
     if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
     val resumed = connection.responseCode == 206
@@ -78,7 +78,7 @@ private fun download(c: Context, kind: Kind, progress: (Int) -> Unit) {
             }
         }
     }
-    check(done == total && part.renameTo(kind.path(c))) { "файл скачан не полностью" }
+    check(done == total && part.renameTo(target)) { "файл скачан не полностью" }
 }
 
 @Composable
@@ -99,7 +99,7 @@ fun ModelList(modifier: Modifier, selected: Kind, busy: Boolean, choose: (Kind) 
                             loading = true
                             // не отменяется при уходе с экрана
                             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                                state = runCatching { download(c, kind) { state = "${kind.title}: $it%" }; "Готово" }.getOrElse { "Ошибка: ${it.message}. Нажмите ещё раз, загрузка продолжится." }
+                                state = runCatching { download(kind.path(c), kind.url) { state = "${kind.title}: $it%" }; "Готово" }.getOrElse { "Ошибка: ${it.message}. Нажмите ещё раз, загрузка продолжится." }
                                 loading = false
                             }
                         }
@@ -107,6 +107,7 @@ fun ModelList(modifier: Modifier, selected: Kind, busy: Boolean, choose: (Kind) 
                 }
             }
         }
+        Packs()
         if (loading) LoadingIndicator()
         Text(state, color = MaterialTheme.colorScheme.onBackground)
     }

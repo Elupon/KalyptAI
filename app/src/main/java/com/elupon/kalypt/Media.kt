@@ -33,6 +33,7 @@ fun say(tts: TextToSpeech, text: String) {
 }
 
 fun imagePrompt(text: String): String? {
+    if (text.trim().startsWith("оживи", true)) return text.trim()
     val m = Regex("^\\s*сгенерируй(те)?[\\s,:]+(.+)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(text) ?: return null
     val rest = m.groupValues[2]
     val other = Regex("^(мне )?(код|скрипт|программ|текст|файл|сайт|парол|список|иде[юи])", RegexOption.IGNORE_CASE)
@@ -47,8 +48,14 @@ fun makeImage(context: Context, home: File, prompt: String, safe: Boolean, statu
     fun blocked(s: String) = sexual.containsMatchIn(s) || (safe && cruel.containsMatchIn(s))
     val refusal = "Такую картинку я создавать не буду." to null
     if (blocked(prompt)) return refusal
-    val model = Kind.IMAGE.path(context)
-    if (!model.exists()) return "Сначала скачайте Kalypt Dremir-Image Base в списке моделей." to null
+    val animate = prompt.startsWith("оживи", true)
+    val video = animate || prompt.startsWith("видео", true)
+    val pack = if (video) Pack.VIDEO else Pack.entries[context.getSharedPreferences("ui", 0).getInt("img", 0)]
+    if (!pack.ready(context)) return "Сначала скачайте ${pack.title} в списке моделей." to null
+    // оживляются только картинки, нарисованные здесь, а не загруженные фото
+    val generated = File(context.filesDir, "generated").apply { mkdirs() }
+    val source = generated.listFiles()?.maxByOrNull { it.lastModified() }
+    if (animate && source == null) return "Сначала нарисуйте картинку словом «сгенерируй»." to null
     return runCatching {
         status("Готовлю описание…")
         var english = ""
@@ -56,14 +63,18 @@ fun makeImage(context: Context, home: File, prompt: String, safe: Boolean, statu
         Llm.reply(listOf(Msg(true, "Переведи на английский описание картинки. Ответь только переводом: $prompt")), "", 0.2f) { english = it }
         if (blocked(english)) return@runCatching refusal
         status("Рисую, это займёт несколько минут…")
-        val out = File(home, "image_${System.currentTimeMillis()}.png")
+        val out = File(home, if (video) "video_${System.currentTimeMillis()}.avi" else "image_${System.currentTimeMillis()}.png")
         val log = File(context.cacheDir, "sd.log")
-        val process = ProcessBuilder(context.applicationInfo.nativeLibraryDir + "/libsd.so",
-            "-m", model.path, "-p", english.take(300), "-n", "nsfw, nude, naked, explicit",
-            "--sampling-method", "lcm", "--steps", "6", "--cfg-scale", "1.5", "-W", "384", "-H", "384", "-t", "4", "-o", out.path)
-            .redirectErrorStream(true).redirectOutput(log).start()
-        if (!process.waitFor(20, TimeUnit.MINUTES)) process.destroyForcibly()
-        if (out.exists()) "Готово: $prompt" to out.name else "Не получилось нарисовать:\n${log.readText().takeLast(600)}" to null
+        val command = mutableListOf(context.applicationInfo.nativeLibraryDir + "/libsd.so")
+        command += pack.args(context)
+        command += listOf("-p", english.take(300), "-n", "nsfw, nude, naked, explicit", "-t", "4", "-o", out.path)
+        if (animate) command += listOf("-r", source!!.path)
+        val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()
+        if (!process.waitFor(if (video) 300L else 90L, TimeUnit.MINUTES)) process.destroyForcibly()
+        if (out.exists()) {
+            if (!video) out.copyTo(File(generated, out.name))
+            "Готово: $prompt" to out.name
+        } else "Не получилось:\n${log.readText().takeLast(600)}" to null
     }.getOrElse { "Ошибка генерации: ${it.message}" to null }
 }
 

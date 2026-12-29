@@ -62,7 +62,16 @@ object Llm {
             }
             val bytes = ByteArrayOutputStream()
             val code = generate(prompt.toByteArray(), temp) { bytes.write(it); onText((if (think) "<think>\n" else "") + bytes.toString("UTF-8")) }
-            if (code == 0) return
+            if (code == 0) {
+                val out = bytes.toString("UTF-8")
+                // размышление не уложилось в лимит: отвечаем отдельно, чтобы ответ был всегда
+                if (think && "</think>" !in out) {
+                    think = false
+                    reply(history, extra, temp) { onText("<think>\n$out\n</think>\n$it") }
+                    think = true
+                }
+                return
+            }
             if (code == 1 && from + 2 < history.size) { from += 2; continue }
             return onText(if (code == 1) "Сообщение слишком длинное. Сократите его." else "Ошибка генерации. Начните новый чат.")
         }

@@ -11,8 +11,8 @@ android {
         applicationId = "com.elupon.kalypt"
         minSdk = 28
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_static") } }
     }
@@ -22,7 +22,7 @@ android {
     androidResources { noCompress += "gguf" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libproot*.so" } }
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += listOf("**/libproot*.so") } }
     lint { checkReleaseBuilds = false }
 }
 dependencies {

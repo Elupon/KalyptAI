@@ -8,7 +8,7 @@
 static llama_model *model = nullptr;
 static llama_context *ctx = nullptr;
 static std::atomic<bool> stop_flag{false};
-static const int N_CTX = 8192, N_BATCH = 256, N_NEW = 2048;
+static const int N_CTX = 8192, N_BATCH = 256, N_NEW = 4096;
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_elupon_kalypt_Llm_load(JNIEnv *env, jobject, jstring path, jint threads) {
@@ -60,7 +60,7 @@ Java_com_elupon_kalypt_Llm_generate(JNIEnv *env, jobject, jbyteArray prompt, jfl
         llama_token t = llama_sampler_sample(s, ctx, -1);
         if (llama_vocab_is_eog(vocab, t)) break;
         char buf[256];
-        int len = llama_token_to_piece(vocab, t, buf, sizeof(buf), 0, false);
+        int len = llama_token_to_piece(vocab, t, buf, sizeof(buf), 0, true);
         if (len > 0) {
             jbyteArray piece = env->NewByteArray(len);
             env->SetByteArrayRegion(piece, 0, len, (jbyte *) buf);

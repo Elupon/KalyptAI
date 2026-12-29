@@ -28,3 +28,12 @@ cmake -S $T/sd -B $T/sdb -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/27.2.12479018/
   -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
 cmake --build $T/sdb --target sd-cli -j "$(nproc)"
 cp "$(find $T/sdb -type f -name sd-cli | head -n 1)" $J/libsd.so
+
+# Зрение: программа llama-mtmd-cli внутри APK
+git clone --depth 1 --branch b12445 https://github.com/ggml-org/llama.cpp $T/llama
+cmake -S $T/llama -B $T/llb -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF \
+  -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+cmake --build $T/llb --target llama-mtmd-cli -j "$(nproc)"
+cp "$(find $T/llb -type f -name llama-mtmd-cli | head -n 1)" $J/libmtmdcli.so
