@@ -49,7 +49,7 @@ fun makeImage(context: Context, home: File, prompt: String, safe: Boolean, statu
     val refusal = "Такую картинку я создавать не буду." to null
     if (blocked(prompt)) return refusal
     if (Regex("^3\\s*-?\\s*[dд]", RegexOption.IGNORE_CASE).containsMatchIn(prompt))
-        return "Генерация 3D-моделей пока не подключена." to null
+        return makeMesh(context, home, prompt, safe, status)
     if (Regex("^(музык|песн|трек|мелоди)", RegexOption.IGNORE_CASE).containsMatchIn(prompt)) return makeMusic(context, home, prompt, status)
     val animate = prompt.startsWith("оживи", true)
     val video = animate || prompt.startsWith("видео", true)
@@ -113,6 +113,24 @@ fun makeMusic(context: Context, home: File, prompt: String, status: (String) -> 
         else {
             val out = File(home, "music_${System.currentTimeMillis()}.${audio.extension}")
             audio.copyTo(out)
+            "Готово: $prompt" to out.name
+        }
+    }.getOrElse { "Ошибка генерации: ${it.message}" to null }
+}
+
+fun makeMesh(context: Context, home: File, prompt: String, safe: Boolean, status: (String) -> Unit): Pair<String, String?> {
+    if (!Pack.MESH.ready(context)) return "Сначала скачайте ${Pack.MESH.title} в списке моделей." to null
+    return runCatching {
+        status("Строю 3D-модель, это займёт много времени…")
+        var english = ""
+        Llm.think = false
+        Llm.reply(listOf(Msg(true, "Переведи на английский, ответь только переводом: $prompt")), "", 0.2f) { english = it }
+        val text = Llm.mesh(context, Pack.MESH.file(context, 0).path, english.take(300))
+        val mesh = text.lines().map { it.trim() }.filter { it.startsWith("v ") || it.startsWith("f ") }
+        if (mesh.none { it.startsWith("f ") }) "Не получилось построить модель, попробуйте описать проще." to null
+        else {
+            val out = File(home, "model_${System.currentTimeMillis()}.obj")
+            out.writeText(mesh.joinToString("\n"))
             "Готово: $prompt" to out.name
         }
     }.getOrElse { "Ошибка генерации: ${it.message}" to null }

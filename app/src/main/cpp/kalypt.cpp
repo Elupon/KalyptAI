@@ -49,7 +49,7 @@ Java_com_elupon_kalypt_Llm_generate(JNIEnv *env, jobject, jbyteArray prompt, jfl
         if (llama_decode(ctx, llama_batch_get_one(tokens.data() + i, len))) return 2;
     }
     llama_sampler *s = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    llama_sampler_chain_add(s, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 64, 1.1f, 0.0f, 0.0f));
+    llama_sampler_chain_add(s, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 64, text.find("<|start_header_id|>") == std::string::npos ? 1.1f : 1.0f, 0.0f, 0.0f));
     llama_sampler_chain_add(s, llama_sampler_init_top_k(20));
     llama_sampler_chain_add(s, llama_sampler_init_top_p(0.8f, 1));
     llama_sampler_chain_add(s, llama_sampler_init_temp(temp));

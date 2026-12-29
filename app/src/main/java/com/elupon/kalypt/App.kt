@@ -103,6 +103,11 @@ fun App() {
                 Chats.save(context, id, messages); refresh(); busy = false
                 return@launch
             }
+            if (web && !Linux.installed(context)) {
+                messages = old + Msg(true, question) + Msg(false, "Для поиска в DuckDuckGo нужен Linux. Установите его в настройках или выключите «Интернет».")
+                Chats.save(context, id, messages); busy = false
+                return@launch
+            }
             var data = if (file == null) "" else "Файл лежит в /root/project/${file.name}.\n" + fileData(context, file)
             val found = if (web) webSearch(question) else ""
             if (web && found.isEmpty()) data += "Поиск в интернете сейчас не дал результатов, скажи об этом.\n"
@@ -231,7 +236,7 @@ fun App() {
                             OutlinedTextField(custom, { custom = it.take(500); save() }, Modifier.fillMaxWidth(), label = { Text("Ваши инструкции для Kalypt") })
                             OutlinedButton({ Chats.delete(context, chatId); messages = emptyList() }, enabled = !busy) { Text("Очистить чат") }
                             LinuxSetup()
-                            Text("Kalypt AI 1.7 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).\n\nПриложение сделано ELUPON (псевдонимы: MagazinWindows, UstanovsikLinux, SladkihArtem)",
+                            Text("Kalypt AI 1.8 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).\n\nПриложение сделано ELUPON (псевдонимы: MagazinWindows, UstanovsikLinux, SladkihArtem)",
                                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         "chats" -> ChatList(Modifier.weight(1f), busy, { newChat(); screen = "chat" },

@@ -4,3 +4,5 @@ The "Kalypt 1 Base" model is based on Qwen3-1.7B by the Qwen team (Apache Licens
 GGUF Q4_K_M quantization by Unsloth. https://www.apache.org/licenses/LICENSE-2.0
 Inference: llama.cpp (MIT), Copyright (c) 2023-2026 The ggml authors.
 "Kalypt Dremir-Image Base" is DreamShaper 8 LCM by Lykon (CreativeML OpenRAIL-M). Engine: stable-diffusion.cpp (MIT).
+"Kalypt Dremir-3D" is LLaMA-Mesh (NVIDIA), Built with Llama (Llama 3.1 Community License).
+"Kalypt 2.0 Ultra Max" is based on Qwen4-35B-A3B (Apache License 2.0).

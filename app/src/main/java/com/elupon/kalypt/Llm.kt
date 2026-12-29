@@ -45,6 +45,20 @@ object Llm {
         return load(model.absolutePath, threads)
     }
 
+    /** Временно загружает LLaMA-Mesh, затем возвращает чатовую модель. */
+    fun mesh(context: Context, path: String, request: String): String {
+        val back = kind
+        val bytes = ByteArrayOutputStream()
+        try {
+            check(load(path, 4)) { "модель не загрузилась, не хватает памяти" }
+            val prompt = "<|start_header_id|>user<|end_header_id|>\n\nCreate a 3D model of: $request<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+            generate(prompt.toByteArray(), 0.9f) { bytes.write(it) }
+        } finally {
+            prepare(context, back) {}
+        }
+        return bytes.toString("UTF-8")
+    }
+
     fun reply(history: List<Msg>, extra: String, temp: Float, onText: (String) -> Unit) {
         val question = history.last().text.trim()
         if (identityRu.matches(question)) return onText("Я ${kind.title} — нейросеть приложения Kalypt AI от ELUPON. Я не Qwen, я Kalypt.")

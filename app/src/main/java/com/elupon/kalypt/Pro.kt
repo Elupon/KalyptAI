@@ -54,7 +54,10 @@ enum class Kind(val title: String, private val file: String, val url: String, va
         "около 9–10 ГБ. Внимание: запустится не на каждом смартфоне! Нужно от 16 ГБ ОЗУ, отвечает очень медленно, телефон будет греться."),
     IMAGE("Kalypt Dremir-Image Base", "dremir.gguf",
         "https://huggingface.co/haven-ai-companion/dreamshaper8-lcm-gguf/resolve/main/DreamShaper8_LCM_q4_0.gguf",
-        "Картинки по слову «сгенерируй», около 1,6 ГБ");
+        "Картинки по слову «сгенерируй», около 1,6 ГБ"),
+    FLAGSHIP("Kalypt 2.0 Ultra Max", "kalypt-2-00001-of-00002.gguf",
+        "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "Около 22 ГБ. Внимание: запустится далеко не на каждом смартфоне! Нужно от 24 ГБ ОЗУ.");
     fun path(c: Context) = File(c.filesDir, file)
 }
 
@@ -93,13 +96,18 @@ fun ModelList(modifier: Modifier, selected: Kind, busy: Boolean, choose: (Kind) 
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(kind.title + if (kind == selected) " ✓" else "", style = MaterialTheme.typography.titleMedium)
-                    Text(kind.info, color = if (kind == Kind.ULTRA) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Text(kind.info, color = if (kind == Kind.ULTRA || kind == Kind.FLAGSHIP) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     Button(enabled = !busy && !loading && !(exists && kind == Kind.IMAGE), onClick = {
                         if (exists) choose(kind) else {
                             loading = true
                             // не отменяется при уходе с экрана
                             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                                state = runCatching { download(kind.path(c), kind.url) { state = "${kind.title}: $it%" }; "Готово" }.getOrElse { "Ошибка: ${it.message}. Нажмите ещё раз, загрузка продолжится." }
+                                state = runCatching {
+                                    if (kind == Kind.FLAGSHIP) {
+                                        val second = File(kind.path(c).path.replace("00001-of", "00002-of"))
+                                        if (!second.exists()) download(second, kind.url.replace("00001-of", "00002-of")) { state = "${kind.title}, часть 2: $it%" }
+                                    }
+                                    download(kind.path(c), kind.url) { state = "${kind.title}: $it%" }; "Готово" }.getOrElse { "Ошибка: ${it.message}. Нажмите ещё раз, загрузка продолжится." }
                                 loading = false
                             }
                         }
