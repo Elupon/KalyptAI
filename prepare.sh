@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+rm -f app/src/main/res/drawable/icon.xml
 T=$(mktemp -d)
 A=app/src/main/assets
 J=app/src/main/jniLibs/arm64-v8a

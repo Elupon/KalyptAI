@@ -69,7 +69,7 @@ object Llm {
                 append("<|im_start|>system\n$system $extra<|im_end|>\n")
                 history.drop(from).forEach {
                     val role = if (it.user) "user" else "assistant"
-                    append("<|im_start|>$role\n${(it.data + if (it.user) it.text else answer(it.text)).replace("<|", "< |")}<|im_end|>\n")
+                    append("<|im_start|>$role\n${(if (!it.user) answer(it.text) else if (it.data.isEmpty()) it.text else it.data + "\nВопрос пользователя (ответь на него, используя данные выше): " + it.text).replace("<|", "< |")}<|im_end|>\n")
                 }
                 // пустой блок think отключает режим размышлений
                 append(if (kind == Kind.CODER) "<|im_start|>assistant\n" else "<|im_start|>assistant\n<think>\n" + if (think) "" else "\n</think>\n\n")

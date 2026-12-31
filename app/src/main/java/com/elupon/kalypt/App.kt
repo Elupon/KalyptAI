@@ -130,7 +130,7 @@ fun App() {
                     if (now - shown > 100) { shown = now; messages = history + Msg(false, it) }
                 }
                 if (auto && !stopped) saveBlocks(answer(latest), home)
-                val command = if (auto && linux && !stopped) Regex("<run>(.*?)</run>", RegexOption.DOT_MATCHES_ALL).find(answer(latest))?.groupValues?.get(1)?.let { unfence(it).trim() } else null
+                val command = if (auto && linux && !stopped) findCommand(answer(latest), question) else null
                 val result = command?.let { messages = history + Msg(false, latest); Linux.run(context, home, it) }
                 val changed = home.listFiles().orEmpty().filter { it.isFile && before[it.name] != it.lastModified() && !it.name.endsWith(".bak") }.map { it.name }
                 history = history + Msg(false, latest, files = changed)
@@ -236,7 +236,7 @@ fun App() {
                             OutlinedTextField(custom, { custom = it.take(500); save() }, Modifier.fillMaxWidth(), label = { Text("Ваши инструкции для Kalypt") })
                             OutlinedButton({ Chats.delete(context, chatId); messages = emptyList() }, enabled = !busy) { Text("Очистить чат") }
                             LinuxSetup()
-                            Text("Kalypt AI 1.9 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).\n\nПриложение сделано ELUPON (псевдонимы: MagazinWindows, UstanovsikLinux, SladkihArtem)",
+                            Text("Kalypt AI 2.0 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).\n\nПриложение сделано ELUPON (псевдонимы: MagazinWindows, UstanovsikLinux, SladkihArtem)",
                                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         "chats" -> ChatList(Modifier.weight(1f), busy, { newChat(); screen = "chat" },

@@ -135,3 +135,13 @@ fun makeMesh(context: Context, home: File, prompt: String, safe: Boolean, status
         }
     }.getOrElse { "Ошибка генерации: ${it.message}" to null }
 }
+
+private val wantsAction = Regex("выполни|запусти|распакуй|скачай|установи|создай|проверь|сделай|run|install|download", RegexOption.IGNORE_CASE)
+
+/** Крупные модели часто пишут команду в блоке bash вместо тега run. Такой блок запускается сам, только если просили что-то сделать. */
+fun findCommand(text: String, question: String): String? {
+    val tagged = Regex("<run>(.*?)</run>", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1)
+    val fenced = if (!wantsAction.containsMatchIn(question)) null
+        else segments(text).firstOrNull { it.first?.lowercase() in listOf("bash", "sh", "shell") }?.second
+    return (tagged ?: fenced)?.let { unfence(it).trim() }?.takeIf { it.isNotEmpty() }
+}
