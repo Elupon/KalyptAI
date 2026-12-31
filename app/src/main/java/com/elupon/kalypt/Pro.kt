@@ -57,7 +57,10 @@ enum class Kind(val title: String, private val file: String, val url: String, va
         "Картинки по слову «сгенерируй», около 1,6 ГБ"),
     FLAGSHIP("Kalypt 2.0 Ultra Max", "kalypt-2-00001-of-00002.gguf",
         "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        "Около 22 ГБ. Внимание: запустится далеко не на каждом смартфоне! Нужно от 24 ГБ ОЗУ.");
+        "Около 22 ГБ. Внимание: запустится далеко не на каждом смартфоне! Нужно от 24 ГБ ОЗУ."),
+    CODER("Kalypt Coder", "kalypt-coder.gguf",
+        "https://huggingface.co/bartowski/Qwen2.5-Coder-14B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
+        "Для программирования, около 9 ГБ. Запустится не на каждом смартфоне: нужно от 16 ГБ ОЗУ.");
     fun path(c: Context) = File(c.filesDir, file)
 }
 
@@ -96,7 +99,7 @@ fun ModelList(modifier: Modifier, selected: Kind, busy: Boolean, choose: (Kind) 
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(kind.title + if (kind == selected) " ✓" else "", style = MaterialTheme.typography.titleMedium)
-                    Text(kind.info, color = if (kind == Kind.ULTRA || kind == Kind.FLAGSHIP) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Text(kind.info, color = if (kind == Kind.ULTRA || kind == Kind.FLAGSHIP || kind == Kind.CODER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     Button(enabled = !busy && !loading && !(exists && kind == Kind.IMAGE), onClick = {
                         if (exists) choose(kind) else {
                             loading = true

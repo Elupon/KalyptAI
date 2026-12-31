@@ -26,11 +26,11 @@ enum class Pack(val title: String, val info: String, val urls: List<String>) {
         "calcuis/wan-1.3b-gguf/resolve/main/wan2.1-v3-vace-1.3b-q4_0.gguf",
         "Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
         "city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf")),
-    MUSIC("Kalypt Dremir-Audio", "Музыка: ACE-Step 1.5 и LM 0.6B, около 4,2 ГБ. Нужно много памяти.", listOf(
+    MUSIC("Kalypt Dremir-Audio", "Музыка, около 4,2 ГБ. Нужно много памяти.", listOf(
         ACE + "acestep-5Hz-lm-0.6B-Q8_0.gguf", ACE + "Qwen3-Embedding-0.6B-Q8_0.gguf",
         ACE + "acestep-v15-turbo-Q8_0.gguf", ACE + "vae-BF16.gguf")),
-    MUSIC_LM("Kalypt Dremir-Audio LM 1.7B", "Дополнение для качества, около 1,9 ГБ", listOf(ACE + "acestep-5Hz-lm-1.7B-Q8_0.gguf")),
-    MESH("Kalypt Dremir-3D", "3D-модель по описанию (LLaMA-Mesh), около 5 ГБ", listOf(
+    MUSIC_LM("Kalypt Dremir-Audio Plus", "Дополнение для качества, около 1,9 ГБ", listOf(ACE + "acestep-5Hz-lm-1.7B-Q8_0.gguf")),
+    MESH("Kalypt Dremir-3D", "3D-модель по описанию, около 5 ГБ", listOf(
         "bartowski/LLaMA-Mesh-GGUF/resolve/main/LLaMA-Mesh-Q4_K_M.gguf")),
     VISION("Kalypt Vision", "Распознавание картинок, около 0,8 ГБ", listOf(
         "unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf", "unsloth/Qwen3.5-0.8B-GGUF/resolve/main/mmproj-F16.gguf"));

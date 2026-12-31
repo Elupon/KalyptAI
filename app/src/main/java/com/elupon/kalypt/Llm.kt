@@ -72,14 +72,14 @@ object Llm {
                     append("<|im_start|>$role\n${(it.data + if (it.user) it.text else answer(it.text)).replace("<|", "< |")}<|im_end|>\n")
                 }
                 // пустой блок think отключает режим размышлений
-                append("<|im_start|>assistant\n<think>\n" + if (think) "" else "\n</think>\n\n")
+                append(if (kind == Kind.CODER) "<|im_start|>assistant\n" else "<|im_start|>assistant\n<think>\n" + if (think) "" else "\n</think>\n\n")
             }
             val bytes = ByteArrayOutputStream()
-            val code = generate(prompt.toByteArray(), temp) { bytes.write(it); onText((if (think) "<think>\n" else "") + bytes.toString("UTF-8")) }
+            val code = generate(prompt.toByteArray(), temp) { bytes.write(it); onText((if (think && kind != Kind.CODER) "<think>\n" else "") + bytes.toString("UTF-8")) }
             if (code == 0) {
                 val out = bytes.toString("UTF-8")
                 // размышление не уложилось в лимит: отвечаем отдельно, чтобы ответ был всегда
-                if (think && "</think>" !in out) {
+                if (think && kind != Kind.CODER && "</think>" !in out) {
                     think = false
                     reply(history, extra, temp) { onText("<think>\n$out\n</think>\n$it") }
                     think = true

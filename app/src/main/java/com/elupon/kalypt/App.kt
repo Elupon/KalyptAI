@@ -236,7 +236,7 @@ fun App() {
                             OutlinedTextField(custom, { custom = it.take(500); save() }, Modifier.fillMaxWidth(), label = { Text("Ваши инструкции для Kalypt") })
                             OutlinedButton({ Chats.delete(context, chatId); messages = emptyList() }, enabled = !busy) { Text("Очистить чат") }
                             LinuxSetup()
-                            Text("Kalypt AI 1.8 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).\n\nПриложение сделано ELUPON (псевдонимы: MagazinWindows, UstanovsikLinux, SladkihArtem)",
+                            Text("Kalypt AI 1.9 от ELUPON. Модели Kalypt основаны на моделях и технологиях Qwen (Apache 2.0). Движок llama.cpp (MIT).\n\nПриложение сделано ELUPON (псевдонимы: MagazinWindows, UstanovsikLinux, SladkihArtem)",
                                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         "chats" -> ChatList(Modifier.weight(1f), busy, { newChat(); screen = "chat" },
@@ -293,7 +293,6 @@ fun App() {
                                 TextField(input, { input = it }, Modifier.fillMaxWidth(), maxLines = 5, placeholder = { Text("Сообщение") },
                                     colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
-                                Text("Приложение сделано ELUPON", Modifier.align(Alignment.CenterHorizontally), c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton({ pick.launch(arrayOf("*/*")) }) { Text("Файл") }
                                     TextButton({ listen() }, enabled = ready && !busy) { Text(if (listening) "Слушаю… стоп" else "Голос") }

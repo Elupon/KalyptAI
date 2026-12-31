@@ -6,3 +6,4 @@ Inference: llama.cpp (MIT), Copyright (c) 2023-2026 The ggml authors.
 "Kalypt Dremir-Image Base" is DreamShaper 8 LCM by Lykon (CreativeML OpenRAIL-M). Engine: stable-diffusion.cpp (MIT).
 "Kalypt Dremir-3D" is LLaMA-Mesh (NVIDIA), Built with Llama (Llama 3.1 Community License).
 "Kalypt 2.0 Ultra Max" is based on Qwen4-35B-A3B (Apache License 2.0).
+"Kalypt Coder" is based on Qwen2.5-Coder-14B (Apache License 2.0).
